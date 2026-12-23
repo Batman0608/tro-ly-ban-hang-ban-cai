@@ -1,0 +1,45 @@
+# Chạy trên máy Mac của GitHub (miễn phí cho kho công khai). Bản gốc nằm ở kho mã nguồn: kho-cai/mac-ios.yml
+# phat-hanh.cjs (máy Windows) tải dist/goi-mac-ios.zip lên bản phát hành nháp rồi gọi quy trình này:
+# đóng thành TroLyAI-Mac.dmg (ứng dụng Mac thật) và TroLyAI-iPhone.ipa (chưa ký, cài bằng Sideloadly / Xcode / TestFlight).
+name: Đóng gói Mac và iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      phien_ban: { description: 'Số bản, vd 1.0.54', required: true }
+permissions: { contents: write }
+concurrency: { group: mac-ios, cancel-in-progress: false }
+jobs:
+  dong-goi:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ inputs.phien_ban }}
+    steps:
+      - name: Lấy gói nguyên liệu
+        run: |
+          gh release download "v$V" -R "$GITHUB_REPOSITORY" -p goi-mac-ios.zip -D .
+          unzip -q goi-mac-ios.zip
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bản Mac (.dmg)
+        working-directory: TroLyAI
+        run: |
+          EV=$(node -p "require('./phien-ban.json').electron"); BV=$(node -p "require('./phien-ban.json').builder")
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund "electron@$EV" "electron-builder@$BV"
+          npx electron-builder --mac --projectDir . --config builder-mac.json
+          cp ra-mac/TroLyAI-Mac.dmg "$GITHUB_WORKSPACE/"
+      - name: Ứng dụng iPhone (.ipa chưa ký)
+        working-directory: TroLyAI/ios
+        run: |
+          brew install xcodegen
+          PHIEN_BAN="$V" bash tao-du-an.sh "" --khong-mo
+          xcodebuild -project TroLy.xcodeproj -scheme TroLy -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet build
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/TroLy.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/TroLyAI-iPhone.ipa" Payload
+      - name: Gắn vào bản phát hành
+        run: |
+          gh release upload "v$V" -R "$GITHUB_REPOSITORY" TroLyAI-Mac.dmg TroLyAI-iPhone.ipa --clobber
+          gh release delete-asset "v$V" goi-mac-ios.zip -R "$GITHUB_REPOSITORY" -y
