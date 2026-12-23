@@ -33,7 +33,9 @@ jobs:
           npx electron-builder --mac --projectDir . --config builder-mac.json --publish never
           APP=$(ls -d ra-mac/mac-universal/*.app | head -1)
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "Trợ lý bán hàng AI" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/TroLyAI-Mac.dmg"
+          # hdiutil trên máy GitHub hay báo "Resource busy": thử lại tối đa 5 lần
+          for i in 1 2 3 4 5; do hdiutil create -volname "Trợ lý bán hàng AI" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/TroLyAI-Mac.dmg" && break; echo "hdiutil lỗi, thử lại lần $i"; sleep 15; done
+          test -f "$GITHUB_WORKSPACE/TroLyAI-Mac.dmg"
       - name: Ứng dụng iPhone (.ipa chưa ký)
         working-directory: TroLyAI/ios
         run: |
