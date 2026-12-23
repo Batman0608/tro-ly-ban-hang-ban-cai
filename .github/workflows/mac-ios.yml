@@ -10,7 +10,7 @@ permissions: { contents: write }
 concurrency: { group: mac-ios, cancel-in-progress: false }
 jobs:
   dong-goi:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # máy Mac chip Apple (macos-latest) hay hết chỗ cho kho miễn phí
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
