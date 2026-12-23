@@ -28,8 +28,12 @@ jobs:
           EV=$(node -p "require('./phien-ban.json').electron"); BV=$(node -p "require('./phien-ban.json').builder")
           npm init -y >/dev/null
           npm i --no-audit --no-fund "electron@$EV" "electron-builder@$BV"
+          # chỉ tạo .app (dmgbuild của electron-builder lỗi ảnh nền trên máy GitHub), rồi đóng .dmg bằng hdiutil có sẵn của macOS
+          node -e "const f='builder-mac.json',c=require('./'+f);c.mac.target=[{target:'dir',arch:['universal']}];require('fs').writeFileSync(f,JSON.stringify(c))"
           npx electron-builder --mac --projectDir . --config builder-mac.json --publish never
-          cp ra-mac/TroLyAI-Mac.dmg "$GITHUB_WORKSPACE/"
+          APP=$(ls -d ra-mac/mac-universal/*.app | head -1)
+          mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "Trợ lý bán hàng AI" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/TroLyAI-Mac.dmg"
       - name: Ứng dụng iPhone (.ipa chưa ký)
         working-directory: TroLyAI/ios
         run: |
